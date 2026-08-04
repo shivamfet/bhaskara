@@ -15,6 +15,7 @@ Run with: python3 -m demos.day1_dice   (from the repository root)
 
 import random
 import sys
+import time
 
 from bhaskara import loop, provider
 
@@ -42,17 +43,48 @@ class RollDice:
         return "rolls=%s total=%d" % (rolls, sum(rolls))
 
 
-def on_event(kind, payload):
-    """Print a readable transcript of everything the loop does."""
-    if kind == "assistant":
-        if payload["text"]:
-            print("\n[assistant] %s" % payload["text"])
-        for call in payload["tool_calls"]:
-            print("\n[assistant] tool call: %s(%s)" % (call["name"], call["args"]))
-    elif kind == "tool_start":
-        print("[tool_start] %s" % call_label(payload))
-    elif kind == "tool_end":
-        print("[tool_end]   %s -> %s" % (call_label(payload["call"]), payload["result"]))
+class Meter:
+    """Tally the usage block the provider already returns on every turn.
+
+    Two questions arrive within a week of an agent reaching real users: what did
+    that task cost, and why was it slow. Both are answered from numbers the
+    provider hands back for free, which the loop discards unless someone counts
+    them. Instrumenting later means the first incident has no baseline.
+    """
+
+    def __init__(self):
+        self.turns = 0
+        self.input = 0
+        self.output = 0
+        self.started = time.perf_counter()
+
+    def record(self, usage):
+        """Add one turn's usage to the run and print the turn and running totals."""
+        self.turns += 1
+        self.input += usage["input"]
+        self.output += usage["output"]
+        print("[usage] turn %d: in=%d out=%d | run: in=%d out=%d elapsed=%.1fs"
+              % (self.turns, usage["input"], usage["output"],
+                 self.input, self.output, time.perf_counter() - self.started))
+
+
+def make_on_event(meter):
+    """Build the transcript printer, bound to the meter that tallies its usage."""
+
+    def on_event(kind, payload):
+        """Print a readable transcript of everything the loop does."""
+        if kind == "assistant":
+            meter.record(payload["usage"])
+            if payload["text"]:
+                print("\n[assistant] %s" % payload["text"])
+            for call in payload["tool_calls"]:
+                print("\n[assistant] tool call: %s(%s)" % (call["name"], call["args"]))
+        elif kind == "tool_start":
+            print("[tool_start] %s" % call_label(payload))
+        elif kind == "tool_end":
+            print("[tool_end]   %s -> %s" % (call_label(payload["call"]), payload["result"]))
+
+    return on_event
 
 
 def call_label(call):
@@ -70,15 +102,18 @@ def main():
     task = " ".join(sys.argv[1:]) or "Roll 3 dice and tell me whether the total beats 10"
     messages = [{"role": "user", "text": task}]
     print("[user] %s" % task)
+    meter = Meter()
     answer = loop.run_loop(
         model=provider.DEFAULT_MODEL,
         system="You are a concise assistant. Use the tools you are given rather than guessing.",
         messages=messages,
         tools={"roll_dice": RollDice()},
-        on_event=on_event,
+        on_event=make_on_event(meter),
         before_tool=allow_everything,
     )
     print("\n[final] %s" % answer)
+    print("[run] %d turns, in=%d out=%d tokens, %.1fs"
+          % (meter.turns, meter.input, meter.output, time.perf_counter() - meter.started))
 
 
 if __name__ == "__main__":

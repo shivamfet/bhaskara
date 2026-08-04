@@ -7,6 +7,7 @@ milestone. All harness code lives in a package folder named bhaskara/ at the rep
 root — create an empty bhaskara/__init__.py now (day 4 fills it) — and demos
 live in demos/. By day 4, python3 -m bhaskara will run from the root.
 
+
 Code standard, which applies today and every following day. This build is the
 reference implementation students keep for years, not scratch code. Every file
 opens with a module docstring naming the day, the concept the file teaches, and
@@ -23,8 +24,9 @@ under a target means documentation was skipped, not that elegance was achieved.
 Write bhaskara/provider.py to this exact contract.
 - Constants: API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models",
   DEFAULT_MODEL = "gemini-3.1-pro-preview".
-- api_key(): read bhaskara_API_KEY, fall back to GEMINI_API_KEY, raise
+- api_key(): read BHASKARA_API_KEY, fall back to GEMINI_API_KEY, raise
   RuntimeError with a clear message when neither is set.
+- There is a file bhaskara-key that contains the API key GEMINI_API_KEY
 - complete(model, system, messages, tools) returns {"text": str, "tool_calls":
   [{"name", "args", "signature"}], "usage": {"input": int, "output": int}}. It
   posts systemInstruction {"parts": [{"text": system}]}, contents from
@@ -76,3 +78,5 @@ the task "Roll 3 dice and tell me whether the total beats 10".
 Verify before finishing: (1) the dice transcript shows user, assistant tool call,
 tool result, assistant answer; (2) the prompt "Build a landing page for a coffee
 shop" returns text and no tool calls; (3) git log shows the day's commits.
+
+Github repo can be named bhaskara
